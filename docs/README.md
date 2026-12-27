@@ -2278,6 +2278,41 @@ the reference client (`cockpit image …`, `cockpit vms …`).
 image comes from Magnetar's `desired_os/<node>`. Policies apply without
 re-login (Apollo mints permissions per request).
 
+### Log routes (cosmicdust)
+
+All under `/apis/core/v1`, with `Authorization: Bearer <token>`. The gateway
+reads request fields from the path and the JSON body only, so the filters go
+in the body, also on `GET`. Request fields are the proto names
+(`snake_case`); answers come back in `camelCase`, with 64-bit counters as
+strings.
+
+| Method + route | gRPC | Body (every field optional) |
+|---|---|---|
+| `GET /logs/nodes` | Cosmicdust `ListNodes` | `{"period":{"from","to"}}` |
+| `GET /logs/nodes/{node}/containers` | Cosmicdust `ListContainers` | `{"period":{"from","to"}}` |
+| `GET /logs/nodes/{node}` | Cosmicdust `GetLogs` | `{"app","container","stream","contains","period":{"from","to"},"page_size","page_token"}` |
+| `GET /logs/nodes/{node}/events` | Cosmicdust `GetEvents` | `{"container","kind","period":{"from","to"},"page_size","page_token"}` |
+
+Lines and events come oldest first, 100 to a page unless `page_size` says
+otherwise (at most 1,000); `nextPageToken` of an answer is the `page_token`
+of the next page. `container` is a container's name or ID, `stream` is
+`stdout` or `stderr`, `contains` lists words the line must have, `kind` is
+`create`, `start`, `exit`, `oom`, `restart`, `remove`, `resync` or `other`.
+Times are RFC 3339 (`2026-01-31T10:00:00Z`). cockpit is the reference client
+(`cockpit logs nodes`, `containers`, `get`, `events`).
+
+In the Compose stack one agent follows the whole Docker host and reports as
+node `docker-host` (`COSMICDUST_NODE` in `.env`). The control plane services
+are applications named after their Compose service (`magnetar`, `oort`,
+...); dockerized nodes are the applications `star` and `starometry`, with
+containers `star_1`, `starometry_1`, ...
+
+```bash
+curl -s -X GET localhost:5555/apis/core/v1/logs/nodes/docker-host \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"container":"star_1","page_size":20}'
+```
+
 ## Example workflow
 
 There is a `demo.json` Postman collection in the `tools` directory. It demonstrates a scenario covering all steps that need to be taken from user registration to getting a sample configuration disseminated to a subset of nodes.
