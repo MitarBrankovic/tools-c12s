@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 repos=(
   kuiper quasar magnetar star apollo oort gravity lunar-gateway cockpit
   heliosphere starometry protostar meridian pulsar
-  supernova singularity wormhole
+  supernova singularity wormhole cosmicdust
 )
 for repo in "${repos[@]}"; do
   if [ -d "$repo/.git" ]; then

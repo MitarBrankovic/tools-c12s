@@ -32,6 +32,8 @@ Compose service → source repo (build context is the workspace root):
 | `singularity-files` | `singularity` | qcow2/artifact server `:8081` |
 | `supernova` | `supernova` | gRPC image + qcow2 build service (`127.0.0.1:8090`); reached by the gateway as `supernova:8090` |
 | `node_exporter`, `cadvisor`, `prometheus_healthcheck`, grafana | upstream | metrics |
+| `cosmicdust`, `cosmicdust_agent` | `cosmicdust` | container logs and lifecycle events: the agent follows the containers of this Docker host (control plane and dockerized nodes), the server archives and indexes what it sends; read through the gateway under `/logs` (`docs/README.md`) |
+| `cosmicdust_elasticsearch` | upstream | index behind the log queries (single node, compose network only; about 1.5 GB of memory) |
 
 ## Running
 
@@ -157,6 +159,7 @@ matter most day-to-day:
 | `NODE_STALE_AFTER` / `NODE_OFFLINE_AFTER` | `90s` / `5m` | node liveness thresholds (Magnetar derives `online`/`stale`/`offline` from the last heartbeat) |
 | `NODE_GC_ENABLED` | `true` | Magnetar's stale-record GC |
 | `NODE_GC_INTERVAL` / `NODE_GC_POOL_AFTER` | `10m` / `24h` | GC cadence; unclaimed (pool) records without a heartbeat for this long are deleted. Org-owned nodes are never GC'd — delete them explicitly with `cockpit delete node` |
+| `COSMICDUST_NODE` | `docker-host` | node name the log agent of this Docker host reports under (`GET /logs/nodes/docker-host`) |
 | `GRAFANA`/metrics ports | see file | protostar/starometry/cadvisor/node_exporter wiring |
 
 `NODES_NUM`, `C12S_USER/PASS/ORG`, `QCOW2_DIR`, `METRICS_*` are read by

@@ -572,6 +572,73 @@ services:
       network:
         ipv4_address: 10.5.0.128
 
+  # cosmicdust: container logs and lifecycle events. The agent follows the
+  # containers of this Docker host (the control plane and the dockerized
+  # nodes) and sends what they write to the server, which archives it and
+  # indexes it in Elasticsearch. The gateway serves the server's query API.
+  cosmicdust:
+    build:
+      context: ../cosmicdust
+      dockerfile: deploy/server/Dockerfile
+    image: cosmicdust-server
+    container_name: cosmicdust
+    hostname: ${COSMICDUST_HOSTNAME}
+    restart: unless-stopped
+    environment:
+      - GRPC_ADDRESS=:${COSMICDUST_PORT}
+      - ES_ADDRESS=http://${COSMICDUST_ES_HOSTNAME}:${COSMICDUST_ES_PORT}
+      - ES_REPLICAS=0
+    volumes:
+      - cosmicdust_data:/data
+    networks:
+      network:
+        ipv4_address: 10.5.0.129
+    depends_on:
+      - cosmicdust_elasticsearch
+
+  cosmicdust_elasticsearch:
+    image: elasticsearch:9.5.5
+    container_name: cosmicdust_elasticsearch
+    hostname: ${COSMICDUST_ES_HOSTNAME}
+    restart: unless-stopped
+    environment:
+      # a single node without security: development only, reachable only
+      # inside the compose network
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - cosmicdust_es_data:/usr/share/elasticsearch/data
+    networks:
+      network:
+        ipv4_address: 10.5.0.130
+
+  cosmicdust_agent:
+    build:
+      context: ../cosmicdust
+      dockerfile: deploy/agent/Dockerfile
+    image: cosmicdust-agent
+    container_name: cosmicdust_agent
+    restart: unless-stopped
+    # the host's cgroups, for the kernel's OOM counters of the other containers
+    cgroup: host
+    environment:
+      - COSMICDUST_NODE=${COSMICDUST_NODE}
+      - COSMICDUST_SYNC_URL=grpc://${COSMICDUST_HOSTNAME}:${COSMICDUST_PORT}
+      # every container here is Docker's; applications are named after the
+      # Compose service (magnetar, oort, ...), other containers after the image
+      - COSMICDUST_CONTAINERD=false
+      - COSMICDUST_APP_LABELS=com.docker.compose.service
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - cosmicdust_agent_data:/var/lib/cosmicdust
+    networks:
+      network:
+        ipv4_address: 10.5.0.131
+    depends_on:
+      - cosmicdust
+
 networks:
   network:
     driver: bridge
@@ -606,4 +673,10 @@ volumes:
   artifacts:
     driver: local
   consul_data:
+    driver: local
+  cosmicdust_data:
+    driver: local
+  cosmicdust_es_data:
+    driver: local
+  cosmicdust_agent_data:
     driver: local
